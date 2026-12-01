@@ -1,0 +1,445 @@
+/* AL inventory — ox_inventory reskin in the shared AL Studios NUI theme.
+   The game supplies the world behind; NUI stays transparent outside panels.
+   Avoid individual transform properties (translate/rotate/scale): older FiveM CEF. */
+@font-face { font-family: "Inter"; src: url("fonts/inter.woff2") format("woff2"); font-weight: 100 900; }
+
+/* 1. Tokens (same as the other AL scripts) -------------------------------- */
+:root {
+  --bg-0: #08080a;
+  --bg-1: #0e0e10;
+  --bg-2: #141417;
+  --bg-3: #1b1b1f;
+  --bg-4: #26262b;
+  --line: rgba(255, 255, 255, .06);
+  --line-2: rgba(255, 255, 255, .09);
+  --line-3: rgba(255, 255, 255, .15);
+  --fg-1: #f4f4f5;
+  --fg-2: #a1a1aa;
+  --fg-3: #71717a;
+  --fg-4: #4b4b53;
+  --accent-rgb: 190 238 17;
+  --accent: rgb(var(--accent-rgb));
+  --on-accent: #12160a;
+  --green-rgb: 34 197 94;
+  --blue-rgb: 59 130 246;
+  --amber-rgb: 245 158 11;
+  --red-rgb: 239 68 68;
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --shadow-window: 0 8px 20px rgba(0, 0, 0, .35);
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, .5);
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  --spring: cubic-bezier(.34, 1.56, .64, 1);
+  --out: cubic-bezier(.16, 1, .3, 1);
+  --t: 150ms var(--ease);
+
+  /* Geometry: rectangular slots, five columns. */
+  --slot-w: clamp(50px, min(5.1vw, 9.5vh), 136px);
+  --slot-h: calc(var(--slot-w) * .8);
+  --gap: clamp(4px, .5vh, 7px);
+  --pad: clamp(10px, 1.1vh, 15px);
+  --rows: 6.4;
+  --grid-width: calc(5 * var(--slot-w) + 4 * var(--gap));
+  --panel-width: calc(var(--grid-width) + 2 * var(--pad) + 14px);
+  --panel: rgba(13, 13, 15, .88);
+  --fs: clamp(9px, .98vh, 14px);
+  --notify-w: calc(var(--slot-w) * 1.05);
+  --notify-h: calc(var(--slot-h) * 1.1);
+  --notify-life: 2500ms; /* matches ox_inventory's notification timeout */
+
+  /* 3D: panels turn inward toward the player (static, no per-frame work). */
+  --tilt: 10deg;
+}
+
+/* 2. Base ---------------------------------------------------------------- */
+* { box-sizing: border-box; }
+body { margin: 0; height: 100vh; overflow: hidden; color: var(--fg-1); background: transparent !important; font-family: var(--font); font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiased; user-select: none; }
+#root, .app-wrapper { width: 100%; height: 100%; }
+p { margin: 0; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--bg-4); border-radius: 5px; }
+::-webkit-scrollbar-thumb:hover { background: rgb(var(--accent-rgb) / .6); }
+::selection { background: rgb(var(--accent-rgb) / .35); }
+button:focus-visible, input:focus-visible { outline: 2px solid rgb(var(--accent-rgb) / .6); outline-offset: 2px; }
+.al-ico { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* 3. Layout + 3D --------------------------------------------------------- */
+.inventory-wrapper {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--panel-width) minmax(0, 1fr) var(--panel-width);
+  grid-template-rows: auto auto 1fr;
+  grid-template-areas: "player . other" "control . other";
+  align-items: start;
+  column-gap: 16px;
+  width: 100%;
+  height: 100%;
+  padding: clamp(24px, 5.5vh, 64px) clamp(14px, 1.6vw, 34px);
+  perspective: 1500px;
+  perspective-origin: 50% 45%;
+}
+.inventory-column-player, .inventory-control {
+  transform-origin: 0% 50%;
+  transform: rotateY(var(--tilt));
+}
+.inventory-column-other {
+  transform-origin: 100% 50%;
+  transform: rotateY(calc(var(--tilt) * -1));
+}
+.inventory-column-player { grid-area: player; animation: al-in-left 650ms var(--out) backwards; }
+.inventory-control { grid-area: control; animation: al-in-left 650ms 90ms var(--out) backwards; }
+.inventory-column-other { grid-area: other; animation: al-in-right 650ms 60ms var(--out) backwards; }
+.transition-fade-exit-active .inventory-column-player,
+.transition-fade-exit-active .inventory-control { animation: al-out-left 200ms ease-in forwards; }
+.transition-fade-exit-active .inventory-column-other { animation: al-out-right 200ms ease-in forwards; }
+
+@keyframes al-in-left {
+  from { opacity: 0; transform: translateX(-70px) rotateY(calc(var(--tilt) + 28deg)) scale(.94); }
+  to { opacity: 1; transform: rotateY(var(--tilt)); }
+}
+@keyframes al-in-right {
+  from { opacity: 0; transform: translateX(70px) rotateY(calc(var(--tilt) * -1 - 28deg)) scale(.94); }
+  to { opacity: 1; transform: rotateY(calc(var(--tilt) * -1)); }
+}
+@keyframes al-out-left { to { opacity: 0; transform: translateX(-40px) rotateY(calc(var(--tilt) + 18deg)) scale(.97); } }
+@keyframes al-out-right { to { opacity: 0; transform: translateX(40px) rotateY(calc(var(--tilt) * -1 - 18deg)) scale(.97); } }
+@keyframes al-fade { from { opacity: 0; } }
+
+/* 4. Panel --------------------------------------------------------------- */
+.inventory-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--pad) 0;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  box-shadow: var(--shadow-window);
+}
+/* Top sheen. */
+.inventory-panel::after {
+  content: '';
+  position: absolute;
+  top: 0; left: 12%; right: 12%;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgb(var(--accent-rgb) / .55), transparent);
+}
+
+.inventory-heading, .inventory-search, .inventory-panel > .weight-bar { margin-inline: var(--pad); }
+.inventory-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 22px; }
+.inventory-title { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
+.inventory-title-main { position: relative; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: calc(var(--fs) * 1.2); font-weight: 700; letter-spacing: -.01em; }
+.inventory-title-main::before { content: ''; display: inline-block; width: .42em; height: .42em; margin: 0 .45em .1em 0; border-radius: 50%; background: var(--accent); vertical-align: middle; }
+.inventory-title-sub { flex: none; padding: 1px 6px; border: 1px solid var(--line-2); border-radius: 999px; font-size: calc(var(--fs) * .78); font-weight: 600; color: var(--fg-3); font-variant-numeric: tabular-nums; }
+.inventory-weight { display: flex; align-items: center; gap: 6px; flex: none; color: var(--fg-3); font-size: calc(var(--fs) * .95); font-weight: 500; font-variant-numeric: tabular-nums; transition: color var(--t); }
+.inventory-weight .al-ico { width: 1.1em; height: 1.1em; }
+.inventory-weight p { white-space: nowrap; }
+.inventory-current-weight { color: var(--fg-1); font-weight: 700; }
+.is-heavy .inventory-weight, .is-heavy .inventory-current-weight { color: rgb(var(--amber-rgb)); }
+.is-full .inventory-weight, .is-full .inventory-current-weight { color: rgb(var(--red-rgb)); }
+@keyframes al-rise { from { opacity: 0; transform: translateY(8px); } }
+
+.inventory-search { position: relative; display: flex; align-items: center; margin-top: calc(var(--pad) * .8); }
+.inventory-search input {
+  width: 100%;
+  height: clamp(26px, 3.1vh, 36px);
+  padding: 0 34px 0 12px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  outline: none;
+  background: var(--bg-2);
+  color: var(--fg-1);
+  font-size: var(--fs);
+  transition: border-color var(--t), box-shadow 250ms var(--ease), background var(--t);
+}
+.inventory-search input::placeholder { color: var(--fg-3); transition: opacity var(--t), transform var(--t); }
+.inventory-search input:hover { border-color: var(--line-3); }
+.inventory-search input:focus { border-color: rgb(var(--accent-rgb) / .6); background: rgb(var(--accent-rgb) / .04); box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / .15); outline: none; }
+.inventory-search input:focus::placeholder { opacity: .4; }
+.inventory-search .al-ico { position: absolute; right: 12px; color: var(--fg-3); pointer-events: none; transition: color var(--t); }
+.inventory-search input:focus + .al-ico { color: var(--accent); }
+
+.weight-bar { position: relative; height: 3px; margin-top: calc(var(--pad) * .7); overflow: hidden; border-radius: 3px; background: var(--bg-4); }
+.weight-bar > div { position: relative; overflow: hidden; border-radius: inherit; background: var(--accent) !important; transition: width 700ms var(--out), background-color 300ms ease !important; }
+@keyframes al-grow { from { transform: scaleX(0); } }
+.is-heavy .weight-bar > div { background: rgb(var(--amber-rgb)) !important; }
+.is-full .weight-bar > div { background: rgb(var(--red-rgb)) !important; animation: al-alarm 1s ease-in-out infinite; }
+@keyframes al-alarm { 50% { opacity: .45; } }
+
+.inventory-grid-container {
+  display: grid;
+  grid-template-columns: repeat(5, var(--slot-w));
+  grid-auto-rows: var(--slot-h);
+  gap: var(--gap);
+  align-content: start;
+  height: calc(var(--rows) * var(--slot-h) + 6 * var(--gap) + 8px);
+  margin-top: calc(var(--pad) * .55);
+  padding: 4px 4px 4px var(--pad);
+  overflow-x: hidden;
+  overflow-y: scroll;
+}
+.inventory-empty-search { grid-column: 1 / -1; padding: 24px 0; color: var(--fg-3); font-size: var(--fs); text-align: center; animation: al-rise 300ms var(--out) backwards; }
+
+/* 5. Slots --------------------------------------------------------------- */
+.inventory-slot, .hotbar-item-slot, .item-notification-item-box {
+  position: relative;
+  overflow: hidden;
+  color: var(--fg-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background-color: rgba(255, 255, 255, .03);
+  background-position: center 42%;
+  background-repeat: no-repeat;
+  background-size: auto 60%;
+  image-rendering: -webkit-optimize-contrast;
+  transition: border-color var(--t), background-color var(--t);
+}
+
+/* Hover: colour only (no transforms inside the tilted panels). */
+.inventory-slot:hover { z-index: 2; }
+
+/* Empty: faint plus that turns on hover. */
+.inventory-slot.is-empty::before {
+  content: '';
+  position: absolute;
+  top: 50%; left: 50%;
+  width: 22%; height: 0; padding-bottom: 22%;
+  max-width: 16px;
+  opacity: .5;
+  transform: translate(-50%, -50%);
+  background:
+    linear-gradient(var(--plus, var(--fg-4)), var(--plus, var(--fg-4))) center / 100% 1.5px no-repeat,
+    linear-gradient(var(--plus, var(--fg-4)), var(--plus, var(--fg-4))) center / 1.5px 100% no-repeat;
+  pointer-events: none;
+  transition: opacity var(--t);
+}
+.inventory-slot.is-empty:hover::before { opacity: 1; --plus: var(--accent); }
+.inventory-slot.is-empty:hover { border-color: rgb(var(--accent-rgb) / .3); background-color: rgb(var(--accent-rgb) / .05); }
+
+/* Filled: accent tint, like the active state across AL UIs. */
+.inventory-slot.is-filled {
+  border-color: rgb(var(--accent-rgb) / .32);
+  background-color: rgb(var(--accent-rgb) / .1);
+}
+.inventory-slot.is-filled:hover { border-color: rgb(var(--accent-rgb) / .8); background-color: rgb(var(--accent-rgb) / .18); }
+
+/* Something changed (picked up, moved, count changed). */
+.inventory-slot.al-bump { animation: al-bump 360ms var(--out); }
+@keyframes al-bump { 35% { transform: scale(1.08); background-color: rgb(var(--accent-rgb) / .3); } }
+
+/* Dragging leaves a ghost behind (React sets opacity .4 on the source). */
+.inventory-slot[style*="opacity: 0.4"] { border-style: dashed; border-color: rgb(var(--accent-rgb) / .5); }
+
+.item-slot-wrapper { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: space-between; height: 100%; }
+.item-slot-header-wrapper, .item-hotslot-header-wrapper, .hotbar-slot-header-wrapper { display: flex; align-items: flex-start; justify-content: flex-end; }
+.item-hotslot-header-wrapper, .hotbar-slot-header-wrapper { justify-content: space-between; }
+.inventory-slot-number {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-width: clamp(14px, 1.8vh, 22px);
+  height: clamp(14px, 1.8vh, 22px);
+  padding: 0 4px;
+  margin: 4px 0 0 4px;
+  overflow: hidden;
+  border-radius: 5px;
+  color: var(--on-accent);
+  background: var(--accent);
+  font-size: calc(var(--fs) * .85);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.inventory-slot-number-empty { position: absolute; z-index: 1; color: var(--fg-2); background: var(--bg-4); box-shadow: none; }
+.item-slot-info-wrapper { min-width: 0; display: flex; justify-content: flex-end; padding: 4px 6px; white-space: nowrap; font-size: var(--fs); line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; }
+.item-slot-info-wrapper p:first-child { display: none; } /* weight is shown in the tooltip */
+.item-slot-info-wrapper p:last-child { color: var(--fg-1); }
+.inventory-slot-label-box { position: relative; background: transparent; }
+.inventory-slot-label-text { overflow: hidden; padding: 0 4px 5px; color: var(--fg-1); font-size: calc(var(--fs) * .82); line-height: 1.15; font-weight: 700; letter-spacing: .04em; text-align: center; text-transform: uppercase; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 2px #000; }
+.durability-bar { height: 2px; margin: 0 7px 3px; overflow: hidden; border-radius: 2px; background: rgba(255, 255, 255, .1); }
+.durability-bar > div { border-radius: inherit; }
+.item-slot-currency-wrapper, .item-slot-price-wrapper { position: absolute; top: 4px; left: 4px; z-index: 2; display: flex; align-items: center; gap: 3px; font-size: calc(var(--fs) * .9); font-weight: 800; font-variant-numeric: tabular-nums; }
+.item-slot-currency-wrapper { padding: 1px 6px 1px 3px; border-radius: 5px; background: rgba(0, 0, 0, .55); }
+.item-slot-currency-wrapper img { width: 1.2em !important; }
+
+/* Rarity: coloured bottom edge, legendary glows. */
+.inventory-slot.is-filled.rarity-uncommon { box-shadow: inset 0 -2px rgb(var(--green-rgb) / .85); }
+.inventory-slot.is-filled.rarity-rare { box-shadow: inset 0 -2px rgb(var(--blue-rgb) / .9); }
+.inventory-slot.is-filled.rarity-legendary { border-color: rgb(var(--amber-rgb) / .55); box-shadow: inset 0 -2px rgb(var(--amber-rgb)); }
+
+/* 6. Action bar under the player panel ------------------------------------ */
+.inventory-control { position: relative; margin-top: 10px; padding: 8px; border: 1px solid var(--line-2); border-radius: var(--radius-lg); background: var(--panel); box-shadow: var(--shadow-window); }
+.inventory-control-wrapper { position: relative; display: flex; align-items: center; gap: 8px; }
+.inventory-control-input {
+  flex: 0 0 clamp(56px, 6.5vh, 90px);
+  width: 0;
+  height: clamp(28px, 3.3vh, 38px);
+  padding: 0 4px 0 10px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  outline: none;
+  background: var(--bg-2);
+  color: var(--fg-1);
+  color-scheme: dark;
+  font-size: var(--fs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  transition: border-color var(--t), box-shadow 250ms var(--ease);
+}
+.inventory-control-input:focus { border-color: rgb(var(--accent-rgb) / .6); box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / .15); }
+.inventory-control-input::placeholder { color: var(--fg-3); font-weight: 500; }
+.inventory-control-button {
+  position: relative;
+  overflow: hidden;
+  flex: 1;
+  min-width: 0;
+  height: clamp(28px, 3.3vh, 38px);
+  padding: 0 8px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  background: var(--bg-3);
+  color: var(--fg-1);
+  font-size: calc(var(--fs) * .92);
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: background var(--t), border-color var(--t), color var(--t);
+}
+.inventory-control-button:hover { background: var(--bg-4); border-color: var(--line-3); }
+.inventory-control-button:first-of-type { background: var(--accent); border-color: transparent; color: var(--on-accent); }
+.inventory-control-button:first-of-type:hover { background: #cdf53a; }
+.inventory-control-button:last-of-type:hover { border-color: rgb(var(--red-rgb) / .5); color: #fca5a5; background: rgb(var(--red-rgb) / .12); }
+.inventory-control-button:active { transform: translateY(1px); }
+.al-ripple { position: absolute; z-index: 0; border-radius: 50%; pointer-events: none; background: currentColor; opacity: .3; transform: scale(0); animation: al-ripple 600ms var(--out) forwards; }
+@keyframes al-ripple { to { transform: scale(1); opacity: 0; } }
+
+/* 7. Tooltip, context menu, dialogs -------------------------------------- */
+.tooltip-wrapper, .context-menu-list { z-index: 1100; min-width: 205px; padding: 12px; color: var(--fg-1); border: 1px solid var(--line-2); border-radius: var(--radius); background: rgba(14, 14, 16, .97); box-shadow: var(--shadow-pop), 0 0 0 1px rgb(var(--accent-rgb) / .06); outline: none; backdrop-filter: none !important; filter: none !important; will-change: auto !important; font-family: var(--font); }
+.tooltip-wrapper { pointer-events: none; display: flex; flex-direction: column; width: 260px; max-width: calc(100vw - 24px); border-left: 2px solid var(--accent); }
+.tooltip-wrapper p { font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.tooltip-header-wrapper { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 8px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.tooltip-header-wrapper p { font-size: 14px; font-weight: 700; }
+.tooltip-header-wrapper p:last-child { color: var(--fg-3); font-size: 12px; font-weight: 500; }
+.tooltip-description, .tooltip-ingredients { padding-top: 7px; color: var(--fg-2); }
+.tooltip-markdown > p { margin: 0; }
+.tooltip-crafting-duration, .tooltip-ingredient { display: flex; align-items: center; }
+.tooltip-crafting-duration { justify-content: center; gap: 5px; padding-top: 6px; }
+.tooltip-ingredient img { width: 28px; height: 28px; object-fit: contain; margin-right: 6px; }
+.context-menu-overlay { z-index: 1000; }
+.context-menu-list { display: flex; flex-direction: column; padding: 5px; transform-origin: top left; animation: al-pop 260ms var(--spring) backwards; }
+@keyframes al-pop { from { opacity: 0; transform: scale(.88) translateY(-4px); } }
+.context-menu-item { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 9px 10px; color: var(--fg-2); font-size: 12.5px; font-weight: 500; border: 0; border-radius: var(--radius-xs); outline: none; background: transparent; transition: background var(--t), color var(--t); }
+.context-menu-item::before { content: ''; position: absolute; left: 0; top: 25%; bottom: 25%; width: 2px; border-radius: 2px; background: var(--accent); transform: scaleY(0); transition: transform 250ms var(--spring); }
+.context-menu-item:hover, .context-menu-item:focus { color: var(--fg-1); background: rgb(var(--accent-rgb) / .12); }
+.context-menu-item:hover::before, .context-menu-item:focus::before { transform: scaleY(1); }
+.context-menu-item:disabled { opacity: .4; }
+.context-menu-item:focus-visible, .context-menu-list:focus-visible { outline: 1px solid var(--line-3); outline-offset: -1px; }
+.divider { width: 100%; height: 1px; margin: 3px 0; background: var(--line); }
+.useful-controls-button { position: absolute; right: 22px; bottom: 22px; display: grid; place-items: center; width: 34px; height: 34px; color: var(--fg-3); fill: var(--fg-2); border: 1px solid var(--line-2); border-radius: var(--radius); background: var(--panel); transition: background var(--t), fill var(--t); }
+.useful-controls-button:hover { background: var(--bg-3); fill: var(--accent); }
+.useful-controls-button svg { width: 16px; height: 16px; }
+.useful-controls-dialog { position: absolute; top: 50%; left: 50%; z-index: 10001; display: flex; flex-direction: column; gap: 16px; width: min(440px, 90vw); padding: 22px; color: var(--fg-2); border: 1px solid var(--line-2); border-radius: var(--radius-lg); background: var(--bg-1); box-shadow: var(--shadow-window); transform: translate(-50%, -50%); font-size: 13px; line-height: 1.5; animation: al-dialog 380ms var(--spring) backwards; }
+@keyframes al-dialog { from { opacity: 0; transform: translate(-50%, -46%) scale(.92); } }
+.useful-controls-dialog-overlay { position: fixed; inset: 0; z-index: 10000; background: #00000055; animation: al-fade 250ms ease backwards; }
+.useful-controls-dialog-title { display: flex; align-items: center; justify-content: space-between; width: 100%; padding-bottom: 12px; border-bottom: 1px solid var(--line); color: var(--fg-1); font-size: 16px; font-weight: 700; }
+.useful-controls-exit-button { position: absolute !important; top: 12px; right: 12px; color: var(--fg-3) !important; background: transparent; border: 0; transition: transform 300ms var(--spring); }
+.useful-controls-exit-button:hover { transform: rotate(90deg); }
+kbd { display: inline-block; margin-bottom: 3px; padding: 2px 6px; border: 1px solid var(--line-3); border-bottom-width: 2px; border-radius: 5px; background: var(--bg-3); color: var(--fg-1); font-family: var(--font); font-size: 11px; font-weight: 600; }
+
+/* 8. Hotbar, notifications, drag preview --------------------------------- */
+.hotbar-container { position: absolute; bottom: 3vh; left: 50%; z-index: 10; display: flex; gap: var(--gap); width: max-content; padding: 6px; border: 1px solid var(--line-2); border-radius: var(--radius-lg); background: var(--panel); box-shadow: var(--shadow-window); transform: translateX(-50%); }
+.hotbar-item-slot { width: var(--slot-w); height: var(--slot-h); border-color: rgb(var(--accent-rgb) / .22); background-color: rgb(var(--accent-rgb) / .06); }
+/* Item notifications ------------------------------------------------------
+   Each card sits in a span (react-transition-group, classNames "al-notify", 420ms).
+   The span's width opens/closes so neighbours glide instead of jumping. */
+.item-notification-container { position: absolute; bottom: calc(var(--slot-h) + 7vh); left: 50%; z-index: 20; display: flex; align-items: flex-end; width: max-content; max-width: 86vw; overflow: visible; transform: translateX(-50%); pointer-events: none; }
+.item-notification-container > span { display: block; flex: none; width: calc(var(--notify-w) + 8px); padding: 0 4px; perspective: 700px; }
+.al-notify-enter { width: 0 !important; padding: 0 !important; }
+.al-notify-enter-active { width: calc(var(--notify-w) + 8px) !important; padding: 0 4px !important; transition: width 420ms var(--out), padding 420ms var(--out); }
+.al-notify-exit-active { width: 0 !important; padding: 0 !important; transition: width 300ms var(--ease) 120ms, padding 300ms var(--ease) 120ms; }
+
+.item-notification-item-box {
+  --tone: var(--accent-rgb);
+  width: var(--notify-w);
+  height: var(--notify-h);
+  flex-shrink: 0;
+  border-color: rgb(var(--tone) / .5);
+  background-color: rgba(13, 13, 15, .95);
+  background-size: auto 52%;
+  background-position: center 50%;
+  box-shadow: var(--shadow-pop);
+  transform-origin: 50% 100%;
+  animation: al-notify-in 640ms var(--spring) backwards;
+}
+.item-notification-item-box.notify-removed { --tone: var(--red-rgb); }
+.item-notification-item-box.notify-used, .item-notification-item-box.notify-equipped { --tone: var(--blue-rgb); }
+.item-notification-item-box.notify-holstered { --tone: 161 161 170; }
+@keyframes al-notify-in {
+  0% { opacity: 0; transform: translateY(46px) rotateX(75deg) scale(.6); }
+  55% { opacity: 1; transform: translateY(-6px) rotateX(-8deg) scale(1.06); }
+  100% { transform: none; }
+}
+/* Leaving: lifts, shrinks and blurs out while the slot closes. */
+.al-notify-exit-active > .item-notification-item-box { animation: al-notify-out 300ms var(--ease) forwards; }
+@keyframes al-notify-out { to { opacity: 0; transform: translateY(-30px) rotateX(-35deg) scale(.82); } }
+
+/* One-off shine across the card as it lands. */
+.item-notification-item-box::before { content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none; background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, .28) 50%, transparent 65%); transform: translateX(-120%); animation: al-notify-shine 900ms 260ms var(--ease) forwards; }
+@keyframes al-notify-shine { to { transform: translateX(120%); } }
+/* Life bar: shows how long the card stays. */
+.item-notification-item-box::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; height: 2px; pointer-events: none; background: rgb(var(--tone)); transform-origin: left; animation: al-notify-life var(--notify-life) linear forwards; }
+@keyframes al-notify-life { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+.item-notification-action-box { width: 100%; padding: 3px 4px; color: var(--on-accent); background: rgb(var(--tone)); font-size: calc(var(--fs) * .78); font-weight: 800; letter-spacing: .05em; text-align: center; text-transform: uppercase; white-space: nowrap; animation: al-notify-tag 420ms 180ms var(--out) backwards; }
+.notify-removed .item-notification-action-box, .notify-used .item-notification-action-box, .notify-equipped .item-notification-action-box { color: #fff; }
+.item-notification-action-box p { overflow: hidden; text-overflow: ellipsis; }
+@keyframes al-notify-tag { from { transform: translateY(-100%); } }
+.item-notification-item-box .inventory-slot-label-text { animation: al-rise 380ms 280ms var(--out) backwards; }
+.item-drag-preview { position: fixed; top: 0; left: 0; z-index: 2000; width: var(--slot-w); height: var(--slot-h); pointer-events: none; border: 1px solid rgb(var(--accent-rgb) / .9); border-radius: var(--radius-sm); background-color: rgb(30 34 18 / .94); background-position: center; background-repeat: no-repeat; background-size: auto 66%; box-shadow: var(--shadow-pop), 0 0 24px rgb(var(--accent-rgb) / .35); }
+
+/* 9. React transition hooks ---------------------------------------------- */
+.transition-fade-enter { opacity: 1; }
+.transition-fade-exit { opacity: 1; }
+.transition-fade-exit-active { opacity: 1; }
+.transition-slide-up-enter { opacity: 0; transform: translate(-50%, 24px) scale(.9); }
+.transition-slide-up-enter-active { opacity: 1; transform: translate(-50%, 0) scale(1); transition: opacity 220ms ease, transform 380ms var(--spring); }
+.transition-slide-up-exit { opacity: 1; transform: translate(-50%, 0); }
+.transition-slide-up-exit-active { opacity: 0; transform: translate(-50%, 14px) scale(.96); transition: opacity 180ms ease, transform 180ms ease; }
+
+/* 10. Polish ------------------------------------------------------------- */
+/* Keep text crisp on the tilted panels. */
+.inventory-panel, .inventory-control { -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+/* Depth: hairline highlight on every slot, darker floor on empty ones. */
+.inventory-slot.is-empty { box-shadow: inset 0 1px rgba(255, 255, 255, .025), inset 0 -10px 18px -12px rgba(0, 0, 0, .5); }
+.inventory-heading { padding-bottom: calc(var(--pad) * .2); }
+/* Count reads like a chip. */
+.item-slot-info-wrapper p:last-child:not(:empty) { padding: 1px 5px; border-radius: 5px; background: rgba(0, 0, 0, .35); }
+/* Number input: compact dark spinner. */
+.inventory-control-input::-webkit-inner-spin-button { opacity: .35; cursor: pointer; }
+.inventory-control-input:hover::-webkit-inner-spin-button { opacity: .8; }
+/* Shop prices: chip under the item. */
+.item-slot-price-wrapper p { padding: 1px 6px; border-radius: 5px; background: rgba(0, 0, 0, .55); }
+/* Hotbar number badges match the inventory. */
+
+/* ox_inventory 2.48+ */
+body.inv-dragging { cursor: grabbing; }
+body.inv-dragging .item-slot-wrapper { pointer-events: none; }
+.useful-controls-content-wrapper { display: flex; flex-direction: column; gap: 14px; }
+.useful-controls-dialog-close { display: grid; place-items: center; width: 26px; height: 26px; padding: 6px; border-radius: var(--radius-xs); fill: var(--fg-3); cursor: pointer; transition: background var(--t), fill var(--t); }
+.useful-controls-dialog-close:hover { background: var(--bg-3); fill: var(--fg-1); }
+.useful-controls-dialog-close svg { width: 100%; height: 100%; }
+
+@media (max-height: 760px) { :root { --rows: 5.4; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+}

@@ -1,0 +1,9 @@
+# Local dev tools and release files
+_preview/
+_release/
+
+# OS / editor
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
